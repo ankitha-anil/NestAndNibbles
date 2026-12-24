@@ -37,7 +37,6 @@ function groceryText(){
 let gTimer;
 function groceryChanged(){
   save();renderNav();
-  if(S.settings.auto&&tgReady()){clearTimeout(gTimer);setSync('Sending to Telegram shortly…');gTimer=setTimeout(()=>sendGroceries(false),6000)}
 }
 function setSync(m){const e=$('#gsync');if(e)e.textContent=m}
 async function sendGroceries(manual){
@@ -57,14 +56,14 @@ function mic(btn){
   sr=new SR();sr.lang=navigator.language||'en-SG';sr.interimResults=true;btn.classList.add('on');inp.placeholder='Listening';if(hint)hint.textContent='Listening. Tap again when you are done.';
   sr.onresult=e=>{inp.value=[...e.results].map(r=>r[0].transcript).join(' ');if(heard)heard.textContent=inp.value};
   sr.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')toast(e.error==='not-allowed'?'Allow microphone access for this site in Safari settings':'Microphone: '+e.error+'. Try the keyboard microphone instead.')};
-  sr.onend=()=>{sr=null;const v=inp.value.trim(),n=v?addGroceries(splitItems(v)):0;render();if(n&&S.settings.auto&&tgReady())sendGroceries(true)};
+  sr.onend=()=>{sr=null;const v=inp.value.trim(),n=v?addGroceries(splitItems(v)):0;render()};
   try{sr.start()}catch(e){sr=null;btn.classList.remove('on')}
 }
 const gLi=g=>`<li class="${g.done?'done':''}"><button class="tick" data-a="gTick" data-id="${g.id}" aria-label="Tick ${esc(g.t)}">${g.done?'✓':''}</button><span data-a="gTick" data-id="${g.id}">${esc(g.t)}</span><button class="ico" data-a="gDel" data-id="${g.id}" aria-label="Remove ${esc(g.t)}">✕</button></li>`;
 const gForm=()=>`<form class="addbar" data-f="gAdd"><input id="gin" name="t" placeholder="Add milk, eggs, bread" autocomplete="off" enterkeyhint="done"><button type="button" class="mic" data-a="mic" aria-label="Dictate">${MIC}</button><button class="btn">Add</button></form>`;
 function vGroceries(){
   const need=S.groceries.filter(g=>!g.done),got=S.groceries.filter(g=>g.done);
-  return `<div class="head"><h1>Grocery list</h1><span class="muted end" id="gsync">${tgReady()?(S.settings.auto?'Sends to Telegram when it changes':'Auto-send is off'):'Telegram is not connected yet'}</span></div>
+  return `<div class="head"><h1>Grocery list</h1><span class="muted end" id="gsync">${tgReady()?'Tap Send to Telegram when the list is ready':'Telegram is not connected yet'}</span></div>
   <div class="card hero"><button class="bigmic" data-a="mic" aria-label="Speak your grocery list">${MIC}</button><b id="michint">Tap and say what you need</b><div class="muted">For example: milk, eggs and bread</div><div id="heard" aria-live="polite"></div>
     <form class="addbar" data-f="gAdd"><input id="gin" name="t" placeholder="Or type it here" autocomplete="off" enterkeyhint="done"><button class="btn ghost">Add</button></form></div>
   <div class="board">${S.groceries.length?`<ul>${need.map(gLi).join('')}${got.map(gLi).join('')}</ul>`:`<div class="empty">Nothing to buy. Type or tap the microphone to add things.</div>`}</div>
