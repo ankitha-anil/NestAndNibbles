@@ -224,3 +224,24 @@ code{background:var(--paper);padding:1px 6px;border-radius:6px;font-size:12.5px;
   .seg button{padding:0 11px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important}.wheelbox canvas{transition-duration:.3s}}
+
+/* grocery priority */
+.pri{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#cdbfd0}
+.pri svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.pri.on{color:var(--clay)}
+.pri.on svg{fill:var(--clay)}
+.pri:active{transform:scale(.9)}
+.prichip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 13px;border-radius:12px;background:var(--paper);color:var(--muted);font-weight:700;font-size:14px}
+.prichip svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+.prichip.on{background:var(--clay-t);color:var(--bark)}
+.prichip.on svg{fill:var(--clay);stroke:var(--clay)}
+.gsec{padding:6px 0 4px}
+.gsec+.gsec{border-top:1px solid var(--line);margin-top:6px}
+.ghead{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 0 2px}
+.ghead span{font-variant-numeric:tabular-nums;background:var(--paper);border-radius:99px;padding:1px 8px;letter-spacing:0}
+.gsec.hi .ghead{color:var(--clay)}
+.gsec.hi .ghead span{background:var(--clay-t);color:var(--bark)}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1.5px solid var(--line);border-radius:14px;margin:10px 0 0;color:var(--ink);font-size:15px;cursor:pointer}
+.opt input{width:20px;min-height:20px;height:20px;margin-top:2px;accent-color:var(--plum);flex:none}
+.opt small{display:block;color:var(--muted);font-weight:500;font-size:13px}
+.opt:has(input:checked){border-color:var(--plum);background:var(--plum-t)}

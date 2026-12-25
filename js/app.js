@@ -23,16 +23,22 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(stale&&!busy()){stal
 
 /* ---------- groceries ---------- */
 const splitItems=t=>t.split(/,|;|\n|\band\b|\bthen\b|\bplus\b/i).map(s=>s.trim().replace(/[.!?]+$/,'')).filter(Boolean);
-function addGroceries(names,quiet){
-  let n=0;for(const raw of names){const t=raw.trim();if(!t)continue;
-    if(S.groceries.some(g=>!g.done&&g.t.toLowerCase()===t.toLowerCase()))continue;
-    S.groceries.push({id:uid(),t:t[0].toUpperCase()+t.slice(1),done:false});n++}
-  if(n)groceryChanged();if(!quiet)toast(n?`Added ${n} to the list`:'Already on the list');return n;
+let addPri=false;
+const openSorted=()=>S.groceries.filter(g=>!g.done).sort((a,b)=>(!!b.pri-!!a.pri));
+function addGroceries(names,quiet,pri){
+  pri=!!(pri===undefined?addPri:pri);
+  let n=0,up=0;for(const raw of names){const t=raw.trim();if(!t)continue;
+    const ex=S.groceries.find(g=>!g.done&&g.t.toLowerCase()===t.toLowerCase());
+    if(ex){if(pri&&!ex.pri){ex.pri=true;up++}continue}
+    S.groceries.push({id:uid(),t:t[0].toUpperCase()+t.slice(1),done:false,pri});n++}
+  if(n||up)groceryChanged();if(!quiet)toast(n?`Added ${n} to the list`:'Already on the list');return n;
 }
 function groceryText(){
-  const need=S.groceries.filter(g=>!g.done),got=S.groceries.filter(g=>g.done);
-  let s=`🛒 Grocery list: ${need.length} to get\n`+need.map(g=>'▫️ '+g.t).join('\n');
-  if(!need.length)s+='All done! 🎉';if(got.length)s+='\n\n✅ Got: '+got.map(g=>g.t).join(', ');return s;
+  const need=openSorted(),got=S.groceries.filter(g=>g.done),hi=need.filter(g=>g.pri),lo=need.filter(g=>!g.pri);
+  let s=`🛒 Grocery list: ${need.length} to get`;
+  if(hi.length)s+=`\n\n⭐ Priority\n`+hi.map(g=>'▫️ '+g.t).join('\n');
+  if(lo.length)s+=`\n\n${hi.length?'Can wait':'To get'}\n`+lo.map(g=>'▫️ '+g.t).join('\n');
+  if(!need.length)s+='\nAll done! 🎉';if(got.length)s+='\n\n✅ Got: '+got.map(g=>g.t).join(', ');return s;
 }
 let gTimer;
 function groceryChanged(){
@@ -56,17 +62,22 @@ function mic(btn){
   sr=new SR();sr.lang=navigator.language||'en-SG';sr.interimResults=true;btn.classList.add('on');inp.placeholder='Listening';if(hint)hint.textContent='Listening. Tap again when you are done.';
   sr.onresult=e=>{inp.value=[...e.results].map(r=>r[0].transcript).join(' ');if(heard)heard.textContent=inp.value};
   sr.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')toast(e.error==='not-allowed'?'Allow microphone access for this site in Safari settings':'Microphone: '+e.error+'. Try the keyboard microphone instead.')};
-  sr.onend=()=>{sr=null;const v=inp.value.trim(),n=v?addGroceries(splitItems(v)):0;render()};
+  sr.onend=()=>{sr=null;const v=inp.value.trim(),n=v?addGroceries(splitItems(v)):0;if(n)addPri=false;render()};
   try{sr.start()}catch(e){sr=null;btn.classList.remove('on')}
 }
-const gLi=g=>`<li class="${g.done?'done':''}"><button class="tick" data-a="gTick" data-id="${g.id}" aria-label="Tick ${esc(g.t)}">${g.done?'✓':''}</button><span data-a="gTick" data-id="${g.id}">${esc(g.t)}</span><button class="ico" data-a="gDel" data-id="${g.id}" aria-label="Remove ${esc(g.t)}">✕</button></li>`;
-const gForm=()=>`<form class="addbar" data-f="gAdd"><input id="gin" name="t" placeholder="Add milk, eggs, bread" autocomplete="off" enterkeyhint="done"><button type="button" class="mic" data-a="mic" aria-label="Dictate">${MIC}</button><button class="btn">Add</button></form>`;
+const STAR='<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8-4.3-4.1 5.9-.9z"/></svg>';
+const priBtn=()=>`<button type="button" class="prichip ${addPri?'on':''}" data-a="gAddPri" aria-pressed="${addPri}">${STAR}Priority</button>`;
+const gLi=g=>`<li class="${g.done?'done':''}"><button class="tick" data-a="gTick" data-id="${g.id}" aria-label="Tick ${esc(g.t)}">${g.done?'✓':''}</button><span data-a="gTick" data-id="${g.id}">${esc(g.t)}</span>${g.done?'':`<button class="pri ${g.pri?'on':''}" data-a="gPri" data-id="${g.id}" aria-pressed="${!!g.pri}" aria-label="${g.pri?'Priority. Tap to mark as can wait':'Can wait. Tap to mark as priority'}" title="${g.pri?'Priority':'Mark as priority'}">${STAR}</button>`}<button class="ico" data-a="gDel" data-id="${g.id}" aria-label="Remove ${esc(g.t)}">✕</button></li>`;
+const gForm=()=>`<form class="addbar" data-f="gAdd"><input id="gin" name="t" placeholder="Add milk, eggs, bread" autocomplete="off" enterkeyhint="done"><button type="button" class="mic" data-a="mic" aria-label="Dictate">${MIC}</button>${priBtn()}<button class="btn">Add</button></form>`;
+function gSection(title,items,cls){return items.length?`<div class="gsec ${cls}"><div class="ghead">${title}<span>${items.length}</span></div><ul>${items.map(gLi).join('')}</ul></div>`:''}
 function vGroceries(){
-  const need=S.groceries.filter(g=>!g.done),got=S.groceries.filter(g=>g.done);
+  const need=openSorted(),got=S.groceries.filter(g=>g.done),hi=need.filter(g=>g.pri),lo=need.filter(g=>!g.pri);
   return `<div class="head"><h1>Grocery list</h1><span class="muted end" id="gsync">${tgReady()?'Tap Send to Telegram when the list is ready':'Telegram is not connected yet'}</span></div>
   <div class="card hero"><button class="bigmic" data-a="mic" aria-label="Speak your grocery list">${MIC}</button><b id="michint">Tap and say what you need</b><div class="muted">For example: milk, eggs and bread</div><div id="heard" aria-live="polite"></div>
-    <form class="addbar" data-f="gAdd"><input id="gin" name="t" placeholder="Or type it here" autocomplete="off" enterkeyhint="done"><button class="btn ghost">Add</button></form></div>
-  <div class="board">${S.groceries.length?`<ul>${need.map(gLi).join('')}${got.map(gLi).join('')}</ul>`:`<div class="empty">Nothing to buy. Type or tap the microphone to add things.</div>`}</div>
+    <form class="addbar" data-f="gAdd"><input id="gin" name="t" placeholder="Or type it here" autocomplete="off" enterkeyhint="done">${priBtn()}<button class="btn ghost">Add</button></form>
+    <div class="muted" style="margin-top:6px">${addPri?'The next things you add will be marked as priority.':'Turn on Priority before speaking or typing to mark what you add as urgent.'}</div></div>
+  <div class="board">${S.groceries.length?gSection('Priority',hi,'hi')+gSection(hi.length?'Can wait':'To get',lo,'lo')+gSection('Got',got,'got'):`<div class="empty">Nothing to buy. Type or tap the microphone to add things.</div>`}</div>
+  <p class="muted" style="margin:-4px 0 14px">Tap the star on any item to switch it between priority and can wait.</p>
   <div class="row">
     <button class="btn" data-a="gSend">Send to Telegram</button>
     <button class="btn soft" data-a="gShare">Share</button>
@@ -291,13 +302,13 @@ function tgPanel(){
 
 /* ---------- home ---------- */
 function vHome(){
-  const need=S.groceries.filter(g=>!g.done),rk=ranked(),ready=rk.filter(x=>!x.s.missing.length),rs=sortedRoutines(),due=rs.filter(r=>dueIn(r)<=0),h=new Date().getHours(),t=rk[0];
+  const need=openSorted(),npri=need.filter(g=>g.pri).length,rk=ranked(),ready=rk.filter(x=>!x.s.missing.length),rs=sortedRoutines(),due=rs.filter(r=>dueIn(r)<=0),h=new Date().getHours(),t=rk[0];
   const toAdd=t?t.s.missing.filter(p=>!p.listed):[];
   return `<div class="banner"><div><h1>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}, ${esc(me())}</h1>
     <p>${new Date().toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'})}. ${need.length?plural(need.length,'thing')+' to buy':'Nothing to buy'} and ${due.length?plural(due.length,'routine')+' due at home.':'the house is all caught up.'}</p></div>
     <svg viewBox="0 0 150 112" aria-hidden="true"><circle cx="118" cy="26" r="15" fill="#d3782b" opacity=".85"/><path d="M28 60 70 26l42 34v40H28z" fill="#8c6293"/><path d="M20 62 70 20l50 42" fill="none" stroke="#723508" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="60" y="70" width="20" height="30" rx="3" fill="#f5f5f5"/><circle cx="22" cy="94" r="13" fill="#658150"/><circle cx="124" cy="92" r="16" fill="#658150"/><path d="M4 102h142" stroke="#723508" stroke-width="4" stroke-linecap="round"/></svg></div>
   <div class="tiles">
-    <button class="tile t1" data-a="go" data-k="groceries"><span>To buy</span><b>${need.length}</b></button>
+    <button class="tile t1" data-a="go" data-k="groceries"><span>To buy${npri?` · ${npri} priority`:''}</span><b>${need.length}</b></button>
     <button class="tile t2" data-a="go" data-k="recipes"><span>Ready to cook</span><b>${ready.length}</b></button>
     <button class="tile t3" data-a="go" data-k="routines"><span>Routines due</span><b>${due.length}</b></button>
     <button class="tile t4" data-a="go" data-k="inv"><span>In the kitchen</span><b>${S.inv.length}</b></button>
@@ -421,6 +432,8 @@ const A={
   mic:(d,b)=>mic(b),
   gTick:d=>{const g=byId(S.groceries,d.id);if(!g)return;g.done=!g.done;groceryChanged();render()},
   gDel:d=>{S.groceries=S.groceries.filter(g=>g.id!==d.id);groceryChanged();render()},
+  gPri:d=>{const g=byId(S.groceries,d.id);if(!g)return;g.pri=!g.pri;groceryChanged();render()},
+  gAddPri:()=>{addPri=!addPri;const v=($('#gin')||{}).value||'';render();const i=$('#gin');if(i){i.value=v;i.focus()}},
   gUntick:()=>{S.groceries.forEach(g=>{g.done=false});groceryChanged();render()},
   gStock:()=>{const got=S.groceries.filter(g=>g.done);for(const g of got){if(!S.inv.some(x=>norm(x.t)===norm(g.t)))S.inv.push({id:uid(),t:g.t[0].toUpperCase()+g.t.slice(1),qty:'',loc:FREEZE.test(g.t)?'freezer':FRIDGE.test(g.t)?'fridge':'pantry',exp:''})}
     S.groceries=S.groceries.filter(g=>!g.done);groceryChanged();render();toast(`${plural(got.length,'item')} put away`)},
@@ -428,7 +441,11 @@ const A={
   gShare:()=>share({text:groceryText()}),
   iScan:()=>{if(!S.settings.aiKey){toast('Add your OpenAI key in Settings first');return}$('#rfile').click()},
   iFilter:d=>{invFilter=d.k;render()},
-  iOut:d=>{const x=byId(S.inv,d.id);if(!x)return;S.inv=S.inv.filter(i=>i.id!==d.id);addGroceries([x.t],true);save();render();toast(`${x.t} added to the grocery list`)},
+  iOut:d=>{const x=byId(S.inv,d.id);if(!x)return;
+    modal(`${x.t} has run out`,`<p class="muted">It comes off the kitchen and goes on the grocery list. How soon do you need it?</p>
+      <label class="opt"><input type="radio" name="pri" value="1"><span><b>Priority</b><small>Needed soon. Shows at the top of the list.</small></span></label>
+      <label class="opt"><input type="radio" name="pri" value="0" checked><span><b>Can wait</b><small>Pick it up next time you shop.</small></span></label>`,
+      v=>{const pri=v.pri==='1';S.inv=S.inv.filter(i=>i.id!==x.id);addGroceries([x.t],true,pri);toast(`${x.t} added to the grocery list${pri?' as priority':''}`)},null,'Add to list')},
   iEdit:d=>{const x=byId(S.inv,d.id);if(x)modal('Edit item',invForm(x),v=>Object.assign(x,v),()=>{S.inv=S.inv.filter(i=>i!==x)})},
   rNew:()=>modal('New routine',routineForm({t:'',every:7,last:today()}),v=>S.routines.push({id:uid(),...v,every:Math.max(1,+v.every||1)})),
   rEdit:d=>{const r=byId(S.routines,d.id);if(r)modal('Edit routine',routineForm(r),v=>Object.assign(r,v,{every:Math.max(1,+v.every||1)}),()=>{S.routines=S.routines.filter(i=>i!==r)})},
@@ -530,7 +547,7 @@ const A={
     try{localStorage.removeItem(KEY)}catch(e){}S=DEFAULTS();fix();save();resetArmed=0;render();toast('App reset')}
 };
 const F={
-  gAdd:f=>{const v=f.t.value;if(v.trim())addGroceries(splitItems(v),true);render();$('#gin').focus()},
+  gAdd:f=>{const v=f.t.value;if(v.trim()){addGroceries(splitItems(v),true);addPri=false}render();$('#gin').focus()},
   iAdd:f=>{const t=f.t.value.trim();if(!t)return;S.inv.push({id:uid(),t:t[0].toUpperCase()+t.slice(1),qty:f.qty.value.trim(),loc:f.loc.value,exp:''});save();render();$('[data-f=iAdd] input').focus()},
   eAdd:f=>{const t=f.t.value.trim();if(!t)return;S.eatout.push(t);save();render()},
   login:()=>A.sSign(),
